@@ -1,4 +1,4 @@
-# Specification Quality Checklist: Claims Eligibility Agent
+# Specification Quality Checklist: Quote & Underwriting Referral Agent
 
 **Purpose**: Validate specification completeness and quality before proceeding to planning
 **Created**: 2026-12-01
@@ -32,5 +32,4 @@
 ## Notes
 
 - All items pass.
-- Two ambiguities were resolved through `/speckit-clarify` on 2026-12-01 (see `## Clarifications` in spec.md): handling multiple incidents in one description (FR-013), and handling contradictory clarification answers (FR-014).
-- Two earlier potentially ambiguous points (clarification round cap, and whether the user must pre-select a policy) were resolved with documented reasonable defaults in the Assumptions section rather than raised as clarification questions, since industry-standard defaults applied cleanly in both cases.
+- Deliberately small: 2 user stories, 8 functional requirements. Chosen as a first LangGraph use case after the larger Claims Eligibility Agent idea was abandoned (its spec files removed) for being too big to finish quickly — see README_LANGGRAPH.md's "Superseded options".
