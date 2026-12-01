@@ -7,10 +7,17 @@ A RAG app over fictional car insurance policy PDFs: LangChain, Azure OpenAI (`te
 - **Log everything in [README.md](README.md), step by step.** After every action or answer in this project (including installs, failed attempts, Azure changes and drills), add or update a numbered step in the README. When the direction changes, update the current direction and move abandoned approaches to a "Superseded options" section.
 - **No source code in the README.** Link the file path instead, for example `[ragapi.py](backend/api/ragapi.py)`. Shell commands to run are fine.
 - **Never deploy or change the live Azure app unless the owner says so.** Always ask first, every time, even for a small targeted rebuild. Re-indexing needs a yes too.
-- **Name every new file in snake_case with a specific name** (`exception_handler.py`, not `errors.py`; no spaces, no run-together words).
+- **Never commit, push, or open a PR on your own.** The one exception is the `/create-pr` skill ([SKILL.md](.claude/skills/create-pr/SKILL.md)): it may commit, push, and open a PR, but only after showing its pass/fail gate table and getting explicit approval for that specific run. Even then, if the staged scope includes anything under `.claude/` or `.env`, stop and leave that commit to the owner's own terminal — the secrets hook enforces this and will not be worked around.
+- **Name every new file in snake_case with a specific name** (`exception_handler.py`, not `errors.py`; no spaces, no run-together words). The one exception: files/folders under `.claude/skills/` and `.claude/agents/` use kebab-case (e.g. the `create-pr` skill folder, the `review-pr` agent file), matching the existing Spec Kit skill names (`speckit-constitution`, etc.) and Claude Code's own slash-command convention.
 - **Keep README entries short:** say what was done and why, not how it was tested or deployed.
 - Package management is **pip + `backend/requirements.txt`** (pinned). uv was dropped for the project; `uvx` is only used to run Spec Kit.
 - Be honest in reports: say what was verified and what was not. Do not claim something works in Azure unless it was checked there.
+
+## Constitution (always applies, even without Spec Kit)
+
+@.specify/memory/constitution.md
+
+This import makes the project constitution load automatically every session, not only when a Spec Kit skill runs. It is the source of truth for project principles; amend it with `/speckit-constitution`, never by editing it directly.
 
 ## Commands
 
@@ -63,4 +70,4 @@ Resource group `insu_rag_rg`. Backend on Container Apps (`insur-rag-api`, enviro
 
 ## Spec Kit
 
-Spec Kit skills are installed in `.claude/skills/` (`/speckit-constitution`, `/speckit-specify`, `/speckit-plan`, `/speckit-tasks`, `/speckit-implement`) with their files in `.specify/`. Project principles belong in the constitution (`/speckit-constitution`), not in this file.
+Spec Kit skills are installed in `.claude/skills/` (`/speckit-constitution`, `/speckit-specify`, `/speckit-plan`, `/speckit-tasks`, `/speckit-implement`) with their files in `.specify/`. Project principles are written in full in the constitution, imported above so they load every session; amend it with `/speckit-constitution`, not by editing this file.
