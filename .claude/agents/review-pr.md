@@ -1,5 +1,5 @@
 ---
-name: code-review-agent
+name: review-pr
 description: Reviews code changes in this repo (AIAgent / insur-agent) for correctness bugs, security issues, and violations of project conventions. Invoke it explicitly when asked to review a diff, PR, or specific files.
 tools: Read, Grep, Glob, Bash
 model: inherit
