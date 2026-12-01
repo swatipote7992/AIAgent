@@ -804,6 +804,10 @@ Steps taken to see where the time goes for one question. Before this, the API wr
     - Both new spans use the standard `gen_ai.operation.name`/`gen_ai.provider.name` attribute names, same as the chat and embedding spans.
     - **Checking a block in Foundry:** our own span attributes (`guardrail.input_blocked`, `prompt_shields.attack_detected`, `content_filter.categories`) go through Application Insights like every other span (old Foundry portal or a Log Analytics query); Azure's own Prompt Shields/content filter decisions are first-party Azure data and show up in the Foundry portal's own "Guardrails + controls" and "Risks + alerts" pages instead.
 
+## LangGraph
+
+LangGraph implementation work is logged separately in [README_LANGGRAPH.md](README_LANGGRAPH.md), not here.
+
 ## Next steps
 
 To do, one by one (delete each item when it is done):
@@ -823,7 +827,6 @@ To do, one by one (delete each item when it is done):
 Other open items:
 
 - Failure has no action group yet, so it only appears in Monitor, Alerts and sends no email.
-- code review agent
 - Replace the shared API key with per-user sign-in on the backend.
 - Replace the registry admin login with a managed identity.
 - Run the deploy from a CI pipeline instead of by hand.
