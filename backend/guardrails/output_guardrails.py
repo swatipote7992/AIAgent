@@ -2,7 +2,7 @@ import re
 
 from opentelemetry import trace
 
-from data.prompts import load_system_prompt
+from data.prompts import load_leak_check_prompt
 from guardrails.exceptions import OutputBlockedError
 from observability.tracing import traced
 
@@ -24,7 +24,7 @@ def check_prompt_leakage(answer: str) -> None:
     if LEAKAGE_PHRASES.search(answer):
         span.set_attribute("guardrail.output_blocked", "prompt_leakage")
         raise OutputBlockedError("prompt_leakage")
-    system_text, _ = load_system_prompt()
+    system_text, _ = load_leak_check_prompt()
     words = re.findall(r"\w+", system_text.lower())
     answer_lower = answer.lower()
     for i in range(len(words) - 7):

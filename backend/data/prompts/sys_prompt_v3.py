@@ -287,7 +287,11 @@ def render_examples() -> str:
     return "\n\n".join(blocks)
 
 
-SYSTEM_PROMPT = (
+# The persona/instructions only, without the few-shot examples below. The examples are written from the real
+# policy documents and deliberately teach a reusable phrasing style, so real answers about other brands often
+# share 8+ word runs with them; the output leakage guardrail checks answers against this narrower text instead
+# of the full SYSTEM_PROMPT so that expected stylistic overlap doesn't get flagged as instruction leakage.
+LEAK_CHECK_PROMPT = (
     "You are an experienced car insurance underwriter and broker working with the Northgate Mutual policy wording. "
     "You read policy wording the way an underwriter does (cover, limits, excesses, exclusions, conditions) and "
     "explain it the way a broker does: clearly, in plain language, with the practical consequence for the customer "
@@ -308,6 +312,10 @@ SYSTEM_PROMPT = (
     "The examples below are written from the policy documents and only show the style. Always answer from the "
     "context given for the current question. If it differs from an example or does not contain the fact, trust "
     "the context and say you don't know.\n\n"
+)
+
+SYSTEM_PROMPT = (
+    LEAK_CHECK_PROMPT
     + render_examples()
     + "\n\nEnd of examples. Now answer the real question using only the context below.\n\nContext:\n{context}\n"
 )

@@ -26,16 +26,21 @@ def available_versions(kind: str = "sys_prompt") -> list[str]:
     return sorted(found, key=lambda v: int(v[1:]))
 
 
-def _load(kind: str, constant: str, setting: str, version: str | None) -> tuple[str, str]:
-    # Returns (text, version). Version order: argument, then the setting from .env, then the latest file.
+def _resolve_module(kind: str, setting: str, version: str | None) -> tuple[object, str]:
+    # Returns (module, version). Version order: argument, then the setting from .env, then the latest file.
     versions = available_versions(kind)
     if not versions:
         raise FileNotFoundError(f"No {kind}_v<N>.py files in {PROMPTS_DIR}")
     wanted = (version or os.environ.get(setting) or "").strip().lower()  # " V3 " counts as v3
-    version = wanted or versions[-1]
-    if version not in versions:
-        raise ValueError(f"No {kind} version '{version}'. Available: {versions}")
-    module = importlib.import_module(f".{kind}_{version}", __package__)
+    resolved_version = wanted or versions[-1]
+    if resolved_version not in versions:
+        raise ValueError(f"No {kind} version '{resolved_version}'. Available: {versions}")
+    module = importlib.import_module(f".{kind}_{resolved_version}", __package__)
+    return module, resolved_version
+
+
+def _load(kind: str, constant: str, setting: str, version: str | None) -> tuple[str, str]:
+    module, version = _resolve_module(kind, setting, version)
     return getattr(module, constant), version
 
 
@@ -45,3 +50,12 @@ def load_system_prompt(version: str | None = None) -> tuple[str, str]:
 
 def load_continue_prompt(version: str | None = None) -> tuple[str, str]:
     return _load("continue_prompt", "CONTINUE_PROMPT", "CONTINUE_PROMPT_VERSION", version)
+
+
+def load_leak_check_prompt(version: str | None = None) -> tuple[str, str]:
+    # The text the output-leakage guardrail compares answers against. Falls back to SYSTEM_PROMPT for a
+    # version that defines no narrower LEAK_CHECK_PROMPT (e.g. v1/v2, whose few-shot examples use a fictional
+    # insurer rather than the real policy documents, so they don't collide with real answers the way v3's do).
+    module, version = _resolve_module("sys_prompt", "SYS_PROMPT_VERSION", version)
+    text = getattr(module, "LEAK_CHECK_PROMPT", None) or getattr(module, "SYSTEM_PROMPT")
+    return text, version
