@@ -1,6 +1,10 @@
 -r requirements.txt
-# Dev-only. pytest runs the tests; azure-ai-evaluation and its dependencies run the evals in backend/evals/.
+# Dev-only. pytest runs the tests; azure-ai-evaluation and its dependencies run the evals in backend/evals/;
+# langgraph-cli[inmem] runs `langgraph dev` for LangGraph Studio. Installing it pulls newer opentelemetry-sdk/
+# opentelemetry-semantic-conventions than azure-monitor-opentelemetry (pinned below) expects; after installing,
+# run `pip install "opentelemetry-sdk==1.45.2" "opentelemetry-semantic-conventions==0.66b2"` to put them back.
 azure-ai-evaluation==1.18.12
+langgraph-cli[inmem]==0.4.45
 azure-storage-blob==12.31.1
 cloudpickle==3.1.3
 defusedxml==0.7.1

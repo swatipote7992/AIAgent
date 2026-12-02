@@ -1,25 +1,22 @@
-from typing import TypedDict, Optional
+from typing import TypedDict
 from langgraph.graph import END, START, StateGraph
 
 class QuoteState(TypedDict):
     vehicle_make: str
     vehicle_model: str
     quote_amount: float
-    referral_required: Optional[bool]
-    decision: Optional[str]
+    referral_required: bool | None
+    decision: str | None
 
 def create_quote(state: QuoteState) -> dict:
-    # pricing logic for the given make/model
-    quote_amount = 850.00  # placeholder
-    return {"quote_amount": quote_amount}
+    # pricing logic for the given make/model; for now, use the quote_amount the caller passed in
+    return {"quote_amount": state["quote_amount"]}
 
 
 def check_underwriting_rules(state: QuoteState) -> dict:
     # LLM/RAG step: decide whether a referral is needed,
     # using underwriting rules as context
-    referral_required = (
-        state["vehicle_make"] in ("BMW",) and state["quote_amount"] > 800
-    )
+    referral_required = state["quote_amount"] > 800
     return {"referral_required": referral_required}
 
 
@@ -34,7 +31,7 @@ def refer_to_underwriter(state: QuoteState) -> dict:
 def route_decision(state: QuoteState) -> str:
     return "refer" if state["referral_required"] else "approve"
 
-builder = StateGraph(QuoteState)
+builder = StateGraph[QuoteState](QuoteState)
 builder.add_node("create_quote", create_quote)
 builder.add_node("check_underwriting_rules", check_underwriting_rules)
 builder.add_node("auto_approve", auto_approve)
@@ -51,18 +48,19 @@ builder.add_edge("refer_to_underwriter", END)
 
 graph = builder.compile()
 
-# Visualize
-from pathlib import Path
+if __name__ == "__main__":
+    # Visualize
+    from pathlib import Path
 
-graph_png_path = Path(__file__).parent / "referral_agent_graph.png"
-graph_png_path.write_bytes(graph.get_graph().draw_mermaid_png())
+    graph_png_path = Path(__file__).parent / "referral_agent_graph.png"
+    graph_png_path.write_bytes(graph.get_graph().draw_mermaid_png())
 
-initial_state: QuoteState = {
-    "vehicle_make": "BMW",
-    "vehicle_model": "X5",
-    "quote_amount": 900.00,
-    "referral_required": None,
-    "decision": None,
-}
-result = graph.invoke(initial_state)
-print(result)
+    initial_state: QuoteState = {
+        "vehicle_make": "BMW",
+        "vehicle_model": "X5",
+        "quote_amount": 900.00,
+        "referral_required": None,
+        "decision": None,
+    }
+    result = graph.invoke(initial_state)
+    print(result)

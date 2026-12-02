@@ -21,6 +21,7 @@ cd backend
 .\.venv\Scripts\Activate.ps1
 python -m indexing.ragindexing          # index every PDF in backend/data/ (calls Azure OpenAI, costs money)
 uvicorn api.ragapi:app --port 8000      # run the API, docs at http://localhost:8000/docs
+langgraph dev                           # LangGraph Studio dev server for backend/langgraph.json's graphs (dev-only, not in requirements.txt)
 ```
 
 ```powershell

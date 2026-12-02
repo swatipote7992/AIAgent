@@ -1,0 +1,7 @@
+{
+  "dependencies": ["."],
+  "graphs": {
+    "referral_agent": "./agents/referral_agent/referral_agent.py:graph"
+  },
+  "env": "../.env"
+}
