@@ -240,6 +240,68 @@ textarea {
   text-align: center;
 }
 
+/* disclaimer */
+.disclaimer-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(8, 10, 13, 0.82);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  z-index: 100;
+}
+
+.disclaimer-card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 28px 32px;
+  max-width: 480px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+}
+
+.disclaimer-card h2 {
+  margin: 0 0 14px;
+  font-size: 18px;
+  color: var(--text);
+}
+
+.disclaimer-card p {
+  margin: 0 0 14px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--text);
+}
+
+.disclaimer-card ul {
+  margin: 0 0 22px;
+  padding-left: 20px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+
+.disclaimer-card li + li {
+  margin-top: 6px;
+}
+
+.disclaimer-accept {
+  border: 0;
+  border-radius: 6px;
+  background: var(--green);
+  color: #04210b;
+  font-size: 14px;
+  font-weight: 600;
+  padding: 10px 20px;
+  cursor: pointer;
+  width: 100%;
+}
+
+.disclaimer-accept:hover {
+  background: #4fd163;
+}
+
 /* retrieval inspector */
 .inspector {
   width: 360px;
