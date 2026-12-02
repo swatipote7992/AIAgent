@@ -233,6 +233,13 @@ textarea {
   border-color: var(--green-dim);
 }
 
+.footer {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--muted);
+  text-align: center;
+}
+
 /* retrieval inspector */
 .inspector {
   width: 360px;

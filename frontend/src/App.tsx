@@ -123,6 +123,11 @@ export default function App() {
             Run
           </button>
         </form>
+
+        <footer className="footer">
+          insur-agent&#8482; &middot; &copy; {new Date().getFullYear()} Swati Pote &middot; answers are generated from mock
+          policy documents, not financial advice
+        </footer>
       </main>
 
       <aside className="inspector">
