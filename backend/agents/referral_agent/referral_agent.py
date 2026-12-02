@@ -50,3 +50,19 @@ builder.add_edge("auto_approve", END)
 builder.add_edge("refer_to_underwriter", END)
 
 graph = builder.compile()
+
+# Visualize
+from pathlib import Path
+
+graph_png_path = Path(__file__).parent / "referral_agent_graph.png"
+graph_png_path.write_bytes(graph.get_graph().draw_mermaid_png())
+
+initial_state: QuoteState = {
+    "vehicle_make": "BMW",
+    "vehicle_model": "X5",
+    "quote_amount": 900.00,
+    "referral_required": None,
+    "decision": None,
+}
+result = graph.invoke(initial_state)
+print(result)
