@@ -1,5 +1,7 @@
-from typing import TypedDict
+from typing import Annotated, TypedDict
+
 from langgraph.graph import END, START, StateGraph
+from langgraph.graph.message import add_messages
 
 class QuoteState(TypedDict):
     vehicle_make: str
@@ -7,25 +9,37 @@ class QuoteState(TypedDict):
     quote_amount: float
     referral_required: bool | None
     decision: str | None
+    # add_messages appends each node's message to the list instead of overwriting it, so this is a running history.
+    messages: Annotated[list, add_messages]
 
 def create_quote(state: QuoteState) -> dict:
     # pricing logic for the given make/model; for now, use the quote_amount the caller passed in
-    return {"quote_amount": state["quote_amount"]}
+    quote_amount = state["quote_amount"]
+    return {
+        "quote_amount": quote_amount,
+        "messages": [{"role": "assistant", "content": f"Priced the quote at {quote_amount}."}],
+    }
 
 
 def check_underwriting_rules(state: QuoteState) -> dict:
     # LLM/RAG step: decide whether a referral is needed,
     # using underwriting rules as context
     referral_required = state["quote_amount"] > 800
-    return {"referral_required": referral_required}
+    return {
+        "referral_required": referral_required,
+        "messages": [{"role": "assistant", "content": f"Referral required: {referral_required}."}],
+    }
 
 
 def auto_approve(state: QuoteState) -> dict:
-    return {"decision": "auto-approved"}
+    return {"decision": "auto-approved", "messages": [{"role": "assistant", "content": "Auto-approved."}]}
 
 
 def refer_to_underwriter(state: QuoteState) -> dict:
-    return {"decision": "referred to underwriter"}
+    return {
+        "decision": "referred to underwriter",
+        "messages": [{"role": "assistant", "content": "Referred to underwriter."}],
+    }
 
 
 def route_decision(state: QuoteState) -> str:
@@ -61,6 +75,10 @@ if __name__ == "__main__":
         "quote_amount": 900.00,
         "referral_required": None,
         "decision": None,
+        "messages": [],
     }
     result = graph.invoke(initial_state)
     print(result)
+    print("\nMessage history:")
+    for message in result["messages"]:
+        print("-", message.content)
