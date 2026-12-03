@@ -34,24 +34,24 @@ create_quote_llm = build_llm(os.environ.get("AZURE_OPENAI_CHAT_DEPLOYMENT", "gpt
 )
 
 
-def create_quote_agent_node(state: MessagesState) -> dict:
+def quote_agent_node(state: MessagesState) -> dict:
     return {"messages": [create_quote_llm.invoke(state["messages"])]}
 
 
-create_quote_agent_builder = StateGraph(MessagesState)
-create_quote_agent_builder.add_node("create_quote_agent_node", create_quote_agent_node)
-create_quote_agent_builder.add_node("tools", ToolNode([get_quote_decision]))
+quote_builder = StateGraph(MessagesState)
+quote_builder.add_node("quote_agent_node", quote_agent_node)
+quote_builder.add_node("tools", ToolNode([get_quote_decision]))
 
 
-create_quote_agent_builder.add_edge(START, "create_quote_agent_node")
+quote_builder.add_edge(START, "quote_agent_node")
 # tools_condition routes to "tools" when the LLM asked for a tool call, otherwise straight to END;
 # looping "tools" back to the LLM node lets it turn the tool's result into a final natural-language answer.
-create_quote_agent_builder.add_conditional_edges("create_quote_agent_node", tools_condition)
-create_quote_agent_builder.add_edge("tools", "create_quote_agent_node")
+quote_builder.add_conditional_edges("quote_agent_node", tools_condition)
+quote_builder.add_edge("tools", "quote_agent_node")
 # Checkpointer keeps each thread_id's message history, so repeat calls with the same thread_id remember earlier turns.
-create_quote_agent = create_quote_agent_builder.compile(checkpointer=MemorySaver())
+quote_agent = quote_builder.compile(checkpointer=MemorySaver())
 
 if __name__ == "__main__":
     config = {"configurable": {"thread_id": "demo-1"}}
-    result = create_quote_agent.invoke({"messages": [{"role": "user", "content": "Quote a BMW X5 at 900"}]}, config)
+    result = quote_agent.invoke({"messages": [{"role": "user", "content": "Quote a BMW X5 at 900"}]}, config)
     print(result["messages"][-1].content)
