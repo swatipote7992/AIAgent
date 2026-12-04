@@ -4,13 +4,25 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.graph.message import add_messages
 from pydantic import BaseModel
 
+class QuoteInput(BaseModel):
+    vehicle_make: str
+    vehicle_model: str
+    quote_amount: float
+
+
+class QuoteOutput(BaseModel):
+    quote_amount: float
+    decision: str | None = None
+    # add_messages appends each node's message to the list instead of overwriting it, so this is a running history.
+    messages: Annotated[list, add_messages] = []
+
+
 class QuoteState(BaseModel):
     vehicle_make: str
     vehicle_model: str
     quote_amount: float
     referral_required: bool | None = None
     decision: str | None = None
-    # add_messages appends each node's message to the list instead of overwriting it, so this is a running history.
     messages: Annotated[list, add_messages] = []
 
 def create_quote(state: QuoteState) -> dict:
@@ -46,7 +58,7 @@ def refer_to_underwriter(state: QuoteState) -> dict:
 def route_decision(state: QuoteState) -> str:
     return "refer" if state.referral_required else "approve"
 
-builder = StateGraph(QuoteState)
+builder = StateGraph(QuoteState, input_schema=QuoteInput, output_schema=QuoteOutput)
 builder.add_node("create_quote", create_quote)
 builder.add_node("check_underwriting_rules", check_underwriting_rules)
 builder.add_node("auto_approve", auto_approve)
@@ -70,8 +82,8 @@ if __name__ == "__main__":
     graph_png_path = Path(__file__).parent / "referral_agent_graph.png"
     graph_png_path.write_bytes(graph.get_graph().draw_mermaid_png())
 
-    initial_state = QuoteState(vehicle_make="BMW", vehicle_model="X5", quote_amount=900.00)
-    result = graph.invoke(initial_state)
+    initial_input = QuoteInput(vehicle_make="BMW", vehicle_model="X5", quote_amount=900.00)
+    result = graph.invoke(initial_input)
     print(result)
     print("\nMessage history:")
     for message in result["messages"]:

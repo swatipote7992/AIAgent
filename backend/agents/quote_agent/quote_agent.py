@@ -5,7 +5,7 @@ from langgraph.checkpoint.memory import MemorySaver
 from langgraph.graph import START, MessagesState, StateGraph
 from langgraph.prebuilt import ToolNode, tools_condition
 
-from agents.referral_agent.referral_agent import graph as quote_referral_graph
+from agents.referral_agent.referral_agent import QuoteInput, graph as quote_referral_graph
 from retrieval.chain_llm import build_llm
 
 # A separate, message-based entry point for binding into the RAG application later.
@@ -17,14 +17,7 @@ from retrieval.chain_llm import build_llm
 def get_quote_decision(vehicle_make: str, vehicle_model: str, quote_amount: float) -> str:
     """Price a vehicle quote and decide whether it is auto-approved or needs referral to an underwriter."""
     result = quote_referral_graph.invoke(
-        {
-            "vehicle_make": vehicle_make,
-            "vehicle_model": vehicle_model,
-            "quote_amount": quote_amount,
-            "referral_required": None,
-            "decision": None,
-            "messages": [],
-        }
+        QuoteInput(vehicle_make=vehicle_make, vehicle_model=vehicle_model, quote_amount=quote_amount)
     )
     return f"Quote for {vehicle_make} {vehicle_model} at {result['quote_amount']}: {result['decision']}"
 
