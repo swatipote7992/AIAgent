@@ -25,17 +25,23 @@ def referral_decision(
     )
     return f"Quote for {vehicle_make} {vehicle_model} at {result['quote_amount']}: {result['decision']}"
 
+@tool
+def calculate_premium(quote_amount: float) -> float:
+    """Calculate the insurance premium based on the quote amount."""
+    # For demonstration purposes, let's say the premium is 10% of the quote amount.
+    monthly_premium = quote_amount * 0.10
+    return f"Monthly premium: ${monthly_premium:.2f}, If you wish to have a Quaterly premium, it will be ${monthly_premium * 3:.2f}, and for a Half-yearly premium, it will be ${monthly_premium * 6:.2f}."
 
 def llm_node(state: MessagesState) -> dict:
     quote_llm = build_llm(
         os.environ.get("AZURE_OPENAI_CHAT_DEPLOYMENT", "gpt-4.1-mini")
-    ).bind_tools([referral_decision])
+    ).bind_tools([referral_decision, calculate_premium])
     return {"messages": [quote_llm.invoke(state["messages"])]}
 
 
 quote_builder = StateGraph(MessagesState)
 quote_builder.add_node("llm_node", llm_node)
-quote_builder.add_node("tools", ToolNode([referral_decision]))
+quote_builder.add_node("tools", ToolNode([referral_decision, calculate_premium]))
 
 
 quote_builder.add_edge(START, "llm_node")

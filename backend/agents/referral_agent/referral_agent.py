@@ -13,6 +13,7 @@ class QuoteInput(BaseModel):
 class QuoteOutput(BaseModel):
     quote_amount: float
     decision: str | None = None
+    premium: float | None = None
     # add_messages appends each node's message to the list instead of overwriting it, so this is a running history.
     messages: Annotated[list, add_messages] = []
 
@@ -23,6 +24,7 @@ class QuoteState(BaseModel):
     quote_amount: float
     referral_required: bool | None = None
     decision: str | None = None
+    premium: float | None = None
     messages: Annotated[list, add_messages] = []
 
 def create_quote(state: QuoteState) -> dict:
@@ -48,6 +50,15 @@ def auto_approve(state: QuoteState) -> dict:
     return {"decision": "auto-approved", "messages": [{"role": "assistant", "content": "Auto-approved."}]}
 
 
+def calculate_premium(state: QuoteState) -> dict:
+    # premium calc placeholder, same spirit as create_quote: a stand-in until real pricing rules exist
+    premium = state.quote_amount * 0.1
+    return {
+        "premium": premium,
+        "messages": [{"role": "assistant", "content": f"Calculated premium: {premium}."}],
+    }
+
+
 def refer_to_underwriter(state: QuoteState) -> dict:
     return {
         "decision": "referred to underwriter",
@@ -62,6 +73,7 @@ builder = StateGraph(QuoteState, input_schema=QuoteInput, output_schema=QuoteOut
 builder.add_node("create_quote", create_quote)
 builder.add_node("check_underwriting_rules", check_underwriting_rules)
 builder.add_node("auto_approve", auto_approve)
+builder.add_node("calculate_premium", calculate_premium)
 builder.add_node("refer_to_underwriter", refer_to_underwriter)
 
 builder.add_edge(START, "create_quote")
@@ -70,7 +82,9 @@ builder.add_conditional_edges("check_underwriting_rules", route_decision, {
     "approve": "auto_approve",
     "refer": "refer_to_underwriter"
 })
-builder.add_edge("auto_approve", END)
+# calculate_premium only runs after auto_approve, so a referred quote never gets a premium
+builder.add_edge("auto_approve", "calculate_premium")
+builder.add_edge("calculate_premium", END)
 builder.add_edge("refer_to_underwriter", END)
 
 graph = builder.compile()
