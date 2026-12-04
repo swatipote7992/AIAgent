@@ -101,8 +101,14 @@ if __name__ == "__main__":
     graph_png_path.write_bytes(quote_agent.get_graph().draw_mermaid_png())
 
     config: RunnableConfig = {"configurable": {"thread_id": "demo-1"}}
-    result = quote_agent.invoke(
-        {"messages": [HumanMessage(content="Quote a BMW X5 at 900")]}, config
-    )
-    for m in result["messages"]:
-        print(f"{m.type}: {m.content}")
+    # stream_mode="values" yields the full state after each super-step, so each chunk's
+    # last message is whatever that step just added (the LLM's reply, a tool result, etc.)
+    for chunk in quote_agent.stream(
+        {"messages": [HumanMessage(content="Quote a BMW X5 at 900")], "summary": ""},
+        config,
+        stream_mode="values",
+    ):
+        # last_message = chunk["messages"][-1]
+        # print(f"{last_message.type}: {last_message.content}")
+
+        print(chunk)
