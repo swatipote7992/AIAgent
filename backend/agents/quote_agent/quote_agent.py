@@ -63,8 +63,15 @@ def summarize_conversation(state: State) -> dict:
     summarize_llm = build_llm(os.environ.get("AZURE_OPENAI_CHAT_DEPLOYMENT", "gpt-4.1-mini"))
     messages = state["messages"] + [HumanMessage(content=summary_message)]
     response = summarize_llm.invoke(messages)
-    # keep the last 2 messages for immediate context; the rest is now captured in the summary
-    delete_messages = [RemoveMessage(id=m.id) for m in state["messages"][:-2]]
+    # keep messages from the last human turn onward (for immediate context); the rest is now captured
+    # in the summary. Trimming at a fixed count instead of this boundary can cut a tool-call/tool-result
+    # pair in half, leaving an orphaned ToolMessage that Azure/OpenAI's API then rejects with a 400.
+    keep_from = 0
+    for index in range(len(state["messages"]) - 1, -1, -1):
+        if isinstance(state["messages"][index], HumanMessage):
+            keep_from = index
+            break
+    delete_messages = [RemoveMessage(id=m.id) for m in state["messages"][:keep_from]]
     return {"summary": response.content, "messages": delete_messages}
 
 
@@ -101,6 +108,8 @@ if __name__ == "__main__":
     graph_png_path.write_bytes(quote_agent.get_graph().draw_mermaid_png())
 
     config: RunnableConfig = {"configurable": {"thread_id": "demo-1"}}
+
+    # Streaming State
     # stream_mode="values" yields the full state after each super-step, so each chunk's
     # last message is whatever that step just added (the LLM's reply, a tool result, etc.)
     for chunk in quote_agent.stream(
@@ -108,7 +117,5 @@ if __name__ == "__main__":
         config,
         stream_mode="values",
     ):
-        # last_message = chunk["messages"][-1]
-        # print(f"{last_message.type}: {last_message.content}")
-
-        print(chunk)
+        last_message = chunk["messages"][-1]
+        print(f"{last_message.type}: {last_message.content}")
