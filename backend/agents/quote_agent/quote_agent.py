@@ -1,11 +1,11 @@
 import os
 
-from langchain_core.messages import HumanMessage
+from langchain_core.messages import HumanMessage, RemoveMessage, SystemMessage
 from langchain_core.runnables import RunnableConfig
 from langchain_core.tools import tool
 from langgraph.checkpoint.memory import MemorySaver
-from langgraph.graph import START, MessagesState, StateGraph
-from langgraph.prebuilt import ToolNode, tools_condition
+from langgraph.graph import END, START, MessagesState, StateGraph
+from langgraph.prebuilt import ToolNode
 
 from agents.referral_agent.referral_agent import QuoteInput, graph as quote_referral_graph
 from retrieval.chain_llm import build_llm
@@ -14,6 +14,8 @@ from retrieval.chain_llm import build_llm
 # Takes a free-text request instead of a structured QuoteState, and calls the quote/underwriting
 # graph from referral_agent.py as a tool.
 
+class State(MessagesState):
+    summary: str
 
 @tool
 def referral_decision(
@@ -32,30 +34,75 @@ def calculate_premium(quote_amount: float) -> float:
     monthly_premium = quote_amount * 0.10
     return f"Monthly premium: ${monthly_premium:.2f}, If you wish to have a Quaterly premium, it will be ${monthly_premium * 3:.2f}, and for a Half-yearly premium, it will be ${monthly_premium * 6:.2f}."
 
-def llm_node(state: MessagesState) -> dict:
+# once the running history passes this many messages, summarize it instead of letting it grow forever
+MESSAGES_BEFORE_SUMMARY = 6
+
+
+def llm_node(state: State) -> dict:
     quote_llm = build_llm(
         os.environ.get("AZURE_OPENAI_CHAT_DEPLOYMENT", "gpt-4.1-mini")
     ).bind_tools([referral_decision, calculate_premium])
-    return {"messages": [quote_llm.invoke(state["messages"])]}
+    summary = state.get("summary", "")
+    if summary:
+        system_message = SystemMessage(content=f"Summary of conversation earlier: {summary}")
+        messages = [system_message] + state["messages"]
+    else:
+        messages = state["messages"]
+    return {"messages": [quote_llm.invoke(messages)]}
 
 
-quote_builder = StateGraph(MessagesState)
+def summarize_conversation(state: State) -> dict:
+    summary = state.get("summary", "")
+    if summary:
+        summary_message = (
+            f"This is summary of the conversation to date: {summary}\n\n"
+            "Extend the summary by taking into account the new messages above:"
+        )
+    else:
+        summary_message = "Create a summary of the conversation above:"
+    summarize_llm = build_llm(os.environ.get("AZURE_OPENAI_CHAT_DEPLOYMENT", "gpt-4.1-mini"))
+    messages = state["messages"] + [HumanMessage(content=summary_message)]
+    response = summarize_llm.invoke(messages)
+    # keep the last 2 messages for immediate context; the rest is now captured in the summary
+    delete_messages = [RemoveMessage(id=m.id) for m in state["messages"][:-2]]
+    return {"summary": response.content, "messages": delete_messages}
+
+
+def should_continue(state: State) -> str:
+    last_message = state["messages"][-1]
+    if getattr(last_message, "tool_calls", None):
+        return "tools"
+    if len(state["messages"]) > MESSAGES_BEFORE_SUMMARY:
+        return "summarize_conversation"
+    return END
+
+
+quote_builder = StateGraph(State)
 quote_builder.add_node("llm_node", llm_node)
 quote_builder.add_node("tools", ToolNode([referral_decision, calculate_premium]))
+quote_builder.add_node("summarize_conversation", summarize_conversation)
 
 
 quote_builder.add_edge(START, "llm_node")
-quote_builder.add_conditional_edges("llm_node", tools_condition)
+quote_builder.add_conditional_edges(
+    "llm_node", should_continue, {"tools": "tools", "summarize_conversation": "summarize_conversation", END: END}
+)
 quote_builder.add_edge("tools", "llm_node")
-# the tools_condition routes to "tools" when the LLM asked for a tool call, otherwise straight to END;
-# looping "tools" back to the LLM node, makes it a ReAct agent.
+quote_builder.add_edge("summarize_conversation", END)
+# should_continue sends tool calls to "tools" (looping back to the LLM node for a final answer, the ReAct pattern),
+# a long history to "summarize_conversation", and a plain final answer straight to END.
 
 quote_agent = quote_builder.compile(checkpointer=MemorySaver())
 
 if __name__ == "__main__":
+    from pathlib import Path
+
+    graph_png_path = Path(__file__).parent / "quote_agent_graph.png"
+    graph_png_path.write_bytes(quote_agent.get_graph().draw_mermaid_png())
+
     config: RunnableConfig = {"configurable": {"thread_id": "demo-1"}}
     result = quote_agent.invoke(
         {"messages": [HumanMessage(content="Quote a BMW X5 at 900")]}, config
     )
     for m in result["messages"]:
-        print(f"{m.role}: {m.content}")
+        print(f"{m.type}: {m.content}")
