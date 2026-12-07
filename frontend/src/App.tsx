@@ -153,7 +153,7 @@ export default function App() {
         </form>
 
         <footer className="footer">
-          insur-agent&#8482; &middot; &copy; {new Date().getFullYear()} Swati Pote &middot; answers are generated from mock
+          insur-agent&#8482; &middot; &copy; {new Date().getFullYear()} Swati Pote &middot; Answers are generated from mock
           policy documents, not financial advice
         </footer>
       </main>
