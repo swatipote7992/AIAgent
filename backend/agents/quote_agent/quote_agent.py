@@ -7,7 +7,8 @@ from langgraph.checkpoint.memory import MemorySaver
 from langgraph.graph import END, START, MessagesState, StateGraph
 from langgraph.prebuilt import ToolNode
 
-from agents.referral_agent.referral_agent import QuoteInput, graph as quote_referral_graph
+from agents.referral_agent.referral_agent import QuoteInput
+from agents.referral_agent.referral_agent import graph as quote_referral_graph
 from retrieval.chain_llm import build_llm
 
 # A separate, message-based entry point for binding into the RAG application later.
@@ -28,11 +29,16 @@ def referral_decision(
     return f"Quote for {vehicle_make} {vehicle_model} at {result['quote_amount']}: {result['decision']}"
 
 @tool
-def calculate_premium(quote_amount: float) -> float:
+def calculate_premium(quote_amount: float) -> str:
     """Calculate the insurance premium based on the quote amount."""
     # For demonstration purposes, let's say the premium is 10% of the quote amount.
     monthly_premium = quote_amount * 0.10
-    return f"Monthly premium: ${monthly_premium:.2f}, If you wish to have a Quaterly premium, it will be ${monthly_premium * 3:.2f}, and for a Half-yearly premium, it will be ${monthly_premium * 6:.2f}."
+    premium_message: str = (
+        f"Monthly premium: ${monthly_premium:.2f}, "
+        f"If you wish to have a Quarterly premium, it will be ${monthly_premium * 3:.2f}, "
+        f"and for a Half-yearly premium, it will be ${monthly_premium * 6:.2f}."
+    )
+    return premium_message
 
 # once the running history passes this many messages, summarize it instead of letting it grow forever
 MESSAGES_BEFORE_SUMMARY = 6
@@ -67,11 +73,15 @@ def summarize_conversation(state: State) -> dict:
     # in the summary. Trimming at a fixed count instead of this boundary can cut a tool-call/tool-result
     # pair in half, leaving an orphaned ToolMessage that Azure/OpenAI's API then rejects with a 400.
     keep_from = 0
-    for index in range(len(state["messages"]) - 1, -1, -1):
+    for index in range(len(state["messages"]), -1, -1):
         if isinstance(state["messages"][index], HumanMessage):
             keep_from = index
             break
-    delete_messages = [RemoveMessage(id=m.id) for m in state["messages"][:keep_from]]
+    delete_messages = [
+        RemoveMessage(id=m.id)
+        for m in state["messages"][:keep_from]
+        if m.id is not None
+    ]
     return {"summary": response.content, "messages": delete_messages}
 
 
@@ -109,9 +119,6 @@ if __name__ == "__main__":
 
     config: RunnableConfig = {"configurable": {"thread_id": "demo-1"}}
 
-    # Streaming State
-    # stream_mode="values" yields the full state after each super-step, so each chunk's
-    # last message is whatever that step just added (the LLM's reply, a tool result, etc.)
     for chunk in quote_agent.stream(
         {"messages": [HumanMessage(content="Quote a BMW X5 at 900")], "summary": ""},
         config,
