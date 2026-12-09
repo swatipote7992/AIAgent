@@ -99,7 +99,7 @@ quote_builder.add_edge("summarize_conversation", END)
 # should_continue sends tool calls to "tools" (looping back to the LLM node for a final answer, the ReAct pattern),
 # a long history to "summarize_conversation", and a plain final answer straight to END.
 
-quote_agent = quote_builder.compile(checkpointer=MemorySaver())
+quote_agent = quote_builder.compile(checkpointer=MemorySaver(), interrupt_before=["tools"])
 
 if __name__ == "__main__":
     from pathlib import Path
@@ -119,3 +119,14 @@ if __name__ == "__main__":
     ):
         last_message = chunk["messages"][-1]
         print(f"{last_message.type}: {last_message.content}")
+
+    # interrupt_before=["tools"] pauses the graph here, before the tool actually runs.
+    # Resuming with input=None on the same thread_id continues from the paused state.
+    while quote_agent.get_state(config).next:
+        approval = input("Approve pending tool call? (Y/n): ").strip().lower()
+        if approval not in ("y", "yes", ""):
+            print("Tool call not approved; stopping.")
+            break
+        for chunk in quote_agent.stream(None, config, stream_mode="values"):
+            last_message = chunk["messages"][-1]
+            print(f"{last_message.type}: {last_message.content}")
