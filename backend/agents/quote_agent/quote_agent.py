@@ -1,6 +1,13 @@
 import os
+from collections.abc import Sequence
+from typing import Literal, cast
 
-from langchain_core.messages import HumanMessage, RemoveMessage, SystemMessage
+from langchain_core.messages import (
+    BaseMessageChunk,
+    HumanMessage,
+    RemoveMessage,
+    SystemMessage,
+)
 from langchain_core.runnables import RunnableConfig
 from langchain_core.tools import tool
 from langgraph.checkpoint.memory import MemorySaver
@@ -50,7 +57,13 @@ def llm_node(state: State) -> dict:
     ).bind_tools([referral_decision, calculate_premium])
     summary = state.get("summary", "")
     if summary:
-        system_message = SystemMessage(content=f"Summary of conversation earlier: {summary}")
+        system_message = SystemMessage(
+            content=(
+                f"Summary of the conversation so far, for background context only: {summary}\n\n"
+                "Use it to stay consistent with what's already been discussed, but respond "
+                "directly to the user's latest message below - do not restate or repeat the summary."
+            )
+        )
         messages = [system_message] + state["messages"]
     else:
         messages = state["messages"]
@@ -73,7 +86,7 @@ def summarize_conversation(state: State) -> dict:
     # in the summary. Trimming at a fixed count instead of this boundary can cut a tool-call/tool-result
     # pair in half, leaving an orphaned ToolMessage that Azure/OpenAI's API then rejects with a 400.
     keep_from = 0
-    for index in range(len(state["messages"]), -1, -1):
+    for index in range(len(state["messages"]) - 1, -1, -1):
         if isinstance(state["messages"][index], HumanMessage):
             keep_from = index
             break
@@ -119,21 +132,17 @@ if __name__ == "__main__":
 
     config: RunnableConfig = {"configurable": {"thread_id": "demo-1"}}
 
-    for chunk in quote_agent.stream(
+    # stream_mode as a list yields (mode, chunk) tuples: "messages" chunks are
+    # (message_chunk, metadata) tuples of LLM tokens, "updates" chunks are keyed by
+    # whichever node just ran, e.g. {"llm_node": {"messages": [...]}}.
+    for mode, chunk in quote_agent.stream(
         {"messages": [HumanMessage(content="Quote a BMW X5 at 900")], "summary": ""},
         config,
-        stream_mode="values",
+        stream_mode=["updates", "messages"],
     ):
-        last_message = chunk["messages"][-1]
-        print(f"{last_message.type}: {last_message.content}")
-
-    # interrupt_before=["tools"] pauses the graph here, before the tool actually runs.
-    # Resuming with input=None on the same thread_id continues from the paused state.
-    while quote_agent.get_state(config).next:
-        approval = input("Approve pending tool call? (Y/n): ").strip().lower()
-        if approval not in ("y", "yes", ""):
-            print("Tool call not approved; stopping.")
-            break
-        for chunk in quote_agent.stream(None, config, stream_mode="values"):
-            last_message = chunk["messages"][-1]
-            print(f"{last_message.type}: {last_message.content}")
+        if mode == "messages":
+            token, metadata = cast(tuple[BaseMessageChunk, dict], chunk)
+            if token.content:
+                print(token.content, end="", flush=True)  # typing effect
+        elif mode == "updates":
+            print(f"\nStep done: {list(cast(dict, chunk).keys())}")
