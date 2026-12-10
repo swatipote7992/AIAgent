@@ -155,9 +155,9 @@ if __name__ == "__main__":
     state = quote_agent.get_state(config)
     print(f"\nPaused before: {state.next}")
 
-    user_approval = input("Do you want to call the tool? Yes or no? ")
+    user_approval = input("Do you want to call the tool? yes or no? ")
 
-    if user_approval.lower() == "yes":
+    if user_approval.lower() == "yes" or user_approval.lower() == "y":
         # continue the graph execution from the paused checkpoint
         for event in quote_agent.stream(None, config, stream_mode="values"):
             event["messages"][-1].pretty_print()
