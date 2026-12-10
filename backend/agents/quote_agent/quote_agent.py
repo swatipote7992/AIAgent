@@ -1,6 +1,5 @@
 import os
-from collections.abc import Sequence
-from typing import Literal, cast
+from typing import cast
 
 from langchain_core.messages import (
     BaseMessageChunk,
@@ -107,34 +106,38 @@ def should_continue(state: State) -> str:
     return END
 
 
-quote_builder = StateGraph(State)
-quote_builder.add_node("llm_node", llm_node)
-quote_builder.add_node("tools", ToolNode([referral_decision, calculate_premium]))
-quote_builder.add_node("summarize_conversation", summarize_conversation)
+
+quote_graph = StateGraph(State)
+quote_graph.add_node("llm_node", llm_node)
+quote_graph.add_node("tools", ToolNode([referral_decision, calculate_premium]))
+quote_graph.add_node("summarize_conversation", summarize_conversation)
 
 
-quote_builder.add_edge(START, "llm_node")
-quote_builder.add_conditional_edges(
-    "llm_node", should_continue, {"tools": "tools", "summarize_conversation": "summarize_conversation", END: END}
+quote_graph.add_edge(START, "llm_node")
+quote_graph.add_conditional_edges(
+    "llm_node",
+    should_continue,
+    {"tools": "tools", "summarize_conversation": "summarize_conversation", END: END},
 )
-quote_builder.add_edge("tools", "llm_node")
-quote_builder.add_edge("summarize_conversation", END)
-# should_continue sends tool calls to "tools" (looping back to the LLM node for a final answer, the ReAct pattern),
+quote_graph.add_edge("tools", "llm_node")
+# looping back to the LLM node for a final answer, the ReAct pattern),
 # a long history to "summarize_conversation", and a plain final answer straight to END.
+quote_graph.add_edge("summarize_conversation", END)
 
-quote_agent = quote_builder.compile(checkpointer=MemorySaver(), interrupt_before=["tools"])
+quote_agent = quote_graph.compile(
+    checkpointer=MemorySaver(), interrupt_before=["tools"]
+)
 
 if __name__ == "__main__":
     from pathlib import Path
 
+    # Create Mermaid diagram
     graph_png_path = Path(__file__).parent / "quote_agent_graph.png"
     graph_png_path.write_bytes(quote_agent.get_graph().draw_mermaid_png())
 
     config: RunnableConfig = {"configurable": {"thread_id": "demo-1"}}
 
-    # stream_mode as a list yields (mode, chunk) tuples: "messages" chunks are
-    # (message_chunk, metadata) tuples of LLM tokens, "updates" chunks are keyed by
-    # whichever node just ran, e.g. {"llm_node": {"messages": [...]}}.
+    # Streaming the output of the quote_agent
     for mode, chunk in quote_agent.stream(
         {"messages": [HumanMessage(content="Quote a BMW X5 at 900")], "summary": ""},
         config,
@@ -146,3 +149,17 @@ if __name__ == "__main__":
                 print(token.content, end="", flush=True)  # typing effect
         elif mode == "updates":
             print(f"\nStep done: {list(cast(dict, chunk).keys())}")
+
+    # interrupt_before=["tools"] stopped the graph above
+    # confirm we're stopped, and see what's next
+    state = quote_agent.get_state(config)
+    print(f"\nPaused before: {state.next}")
+
+    user_approval = input("Do you want to call the tool? Yes or no? ")
+
+    if user_approval.lower() == "yes":
+        # continue the graph execution from the paused checkpoint
+        for event in quote_agent.stream(None, config, stream_mode="values"):
+            event["messages"][-1].pretty_print()
+    else:
+        print("Operation cancelled by user.")

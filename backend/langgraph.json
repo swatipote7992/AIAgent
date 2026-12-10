@@ -2,7 +2,7 @@
   "dependencies": ["."],
   "graphs": {
     "referral_agent": "./agents/referral_agent/referral_agent.py:graph",
-    "quote_agent": "./agents/quote_agent/quote_agent.py:quote_builder"
+    "quote_agent": "./agents/quote_agent/quote_agent.py:quote_graph"
   },
   "env": "../.env"
 }
